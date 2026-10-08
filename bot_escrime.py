@@ -24,6 +24,8 @@ DATE_DEBUT, DATE_FIN = obtenir_dates_semaine()
 # --- CONFIGURATION ---
 URL_FFE = "https://www.ffescrime.fr/calendrier/"
 CLUB_CIBLE = "HAINNEVILLE"
+# NOUVEAU : On définit les armes qui nous intéressent (en majuscules)
+ARMES_AUTORISEES = ["FLEURET", "EPEE", "ÉPÉE"] 
 
 # Identifiants Email
 EMAIL_EXPEDITEUR = "louisecourtoislegal@gmail.com"
@@ -39,21 +41,13 @@ def recuperer_engages():
     driver = webdriver.Firefox(options=options)
     
     try:
-    # --- 1. ACCÈS DIRECT PAR L'URL (CONTOURNEMENT DU FORMULAIRE) ---
-    # On remplace les "/" des dates par des "%2F" car c'est le code utilisé dans les adresses web
+        # --- 1. ACCÈS DIRECT PAR L'URL (CONTOURNEMENT DU FORMULAIRE) ---
         date_debut_url = DATE_DEBUT.replace("/", "%2F")
         date_fin_url = DATE_FIN.replace("/", "%2F")
-    
-    # On fabrique l'adresse magique qui contient déjà les filtres !
+        
         url_recherche = f"{URL_FFE}?date={date_debut_url}&final-date={date_fin_url}"
         print(f"Ouverture de l'URL directe : {url_recherche}", flush=True)
-    
-    # Le bot téléporte directement sur la page des résultats !
         driver.get(url_recherche)
-    
-    # --- 2. RÉCUPÉRATION DES COMPÉTITIONS ---
-        print("Attente du chargement du calendrier (5s)...", flush=True)
-        time.sleep(5)
         
         # --- 2. RÉCUPÉRATION DES COMPÉTITIONS ---
         print("Attente du chargement du calendrier (5s)...", flush=True)
@@ -81,43 +75,46 @@ def recuperer_engages():
             except:
                 titre_comp = "Compétition"
                 
-            # C'est ici la magie : on cherche les boutons des catégories !
             elements_categories = driver.find_elements(By.CSS_SELECTOR, "a.tile__btn[href*='/engages/']")
             urls_categories = []
             for btn in elements_categories:
                 url_cat = btn.get_attribute("href")
                 if url_cat and url_cat not in urls_categories:
                     urls_categories.append(url_cat)
-                    
-            print(f"   -> {len(urls_categories)} catégories/armes trouvées.", flush=True)
             
-            # On visite chaque catégorie pour enfin lire le tableau
             for url_cat in urls_categories:
                 driver.get(url_cat)
                 time.sleep(2)
                 
                 try:
-                    # On essaie de récupérer le nom de la catégorie (ex: Epée Senior Dame)
                     nom_categorie = driver.find_element(By.CSS_SELECTOR, "h2").text
                 except:
                     nom_categorie = ""
                     
+                # --- NOUVEAU FILTRE D'ARME ---
+                # On regroupe le titre de la compétition et de la catégorie pour chercher le nom de l'arme
+                texte_titres = (titre_comp + " " + nom_categorie).upper()
+                
+                # Si AUCUNE des armes autorisées n'est dans le texte, on passe à la catégorie suivante
+                if not any(arme in texte_titres for arme in ARMES_AUTORISEES):
+                    continue
+                # -----------------------------
+                
                 lignes = driver.find_elements(By.CSS_SELECTOR, ".section__table-row")
                 for ligne in lignes:
                     texte_ligne = ligne.get_attribute("textContent")
                     
                     if CLUB_CIBLE.upper() in texte_ligne.upper():
                         texte_propre = " | ".join([info.strip() for info in texte_ligne.split('\n') if info.strip()])
-                        # On regroupe le nom de la compète ET de la catégorie pour le mail
                         titre_complet = f"🤺 {titre_comp} - {nom_categorie}".strip(" -")
                         liste_escrimeurs.append(f"{titre_complet}\n   {texte_propre}\n")
                     
         if not liste_escrimeurs:
-            return f"Aucun escrimeur trouvé pour {CLUB_CIBLE} du {DATE_DEBUT} au {DATE_FIN}."
+            return f"Aucun escrimeur trouvé à l'épée ou au fleuret pour {CLUB_CIBLE} du {DATE_DEBUT} au {DATE_FIN}."
             
         # --- 4. FORMATAGE DU MAIL ---
         texte_mail = f"📅 Engagements de la semaine du {DATE_DEBUT} au {DATE_FIN}\n"
-        texte_mail += f"🏢 Club cherché : {CLUB_CIBLE}\n"
+        texte_mail += f"🏢 Club cherché : {CLUB_CIBLE} (Fleuret & Épée uniquement)\n"
         texte_mail += "-" * 40 + "\n\n"
         
         texte_mail += "\n".join(liste_escrimeurs)
