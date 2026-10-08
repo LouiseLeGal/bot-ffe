@@ -70,15 +70,16 @@ def recuperer_engages():
         )
         
         lignes = driver.find_elements(By.CSS_SELECTOR, ".section__table-row")
+        print(f"Nombre de lignes trouvées sur la page : {len(lignes)}")
         
         liste_escrimeurs = []
         for ligne in lignes:
-            # innerText est beaucoup plus puissant et lit à travers les balises <li>
             texte_ligne = ligne.get_attribute("innerText")
             
+            # On affiche les 100 premiers caractères de chaque ligne dans la console
+            print(f"Ligne lue : {texte_ligne[:100]}") 
+            
             if CLUB_CIBLE.upper() in texte_ligne.upper():
-                # Petit bonus : on remplace les sauts de ligne des <li> par des " | " 
-                # pour que l'email soit beaucoup plus lisible !
                 texte_propre = " | ".join([info.strip() for info in texte_ligne.split('\n') if info.strip()])
                 liste_escrimeurs.append(texte_propre)
             
