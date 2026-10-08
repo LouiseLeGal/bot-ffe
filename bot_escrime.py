@@ -71,7 +71,7 @@ def recuperer_engages():
         liste_escrimeurs = []
         for ligne in lignes:
             texte_ligne = ligne.text
-            if CLUB_CIBLE in texte_ligne:
+            if CLUB_CIBLE.upper() in texte_ligne.upper():
                 liste_escrimeurs.append(texte_ligne)
             
         if not liste_escrimeurs:
