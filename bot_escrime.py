@@ -3,7 +3,6 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from selenium import webdriver
 from selenium.webdriver.common.by import By
-from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 from datetime import datetime, timedelta
@@ -24,11 +23,11 @@ DATE_DEBUT, DATE_FIN = obtenir_dates_semaine()
 
 # --- CONFIGURATION ---
 URL_FFE = "https://www.ffescrime.fr/calendrier/"
-CLUB_CIBLE = "A.S. Hainneville Escrime"
+CLUB_CIBLE = "HAINNEVILLE"
 
 # Identifiants Email
 EMAIL_EXPEDITEUR = "louisecourtoislegal@gmail.com"
-MOT_DE_PASSE_APP = os.environ.get("MOT_DE_PASSE_APP") # ⚠️ Pensez à le changer
+MOT_DE_PASSE_APP = os.environ.get("MOT_DE_PASSE_APP") # ⚠️ Ne pas écrire le vrai mot de passe ici
 EMAIL_DESTINATAIRE = "louisecourtoislegal@gmail.com"
 
 def recuperer_engages():
@@ -43,65 +42,62 @@ def recuperer_engages():
         driver.get(URL_FFE)
         
         # --- 1. REMPLISSAGE DES DATES ---
-        """ Décommentez et adaptez cette partie une fois les ID trouvés (Touche F12) :"""
         champ_debut = WebDriverWait(driver, 10).until(
             EC.presence_of_element_located((By.NAME, "date"))
         )
         champ_fin = driver.find_element(By.NAME, "final-date")
-
         bouton_recherche = driver.find_element(By.CSS_SELECTOR, ".form__btn-submit")
         
         driver.execute_script("arguments[0].value = arguments[1];", champ_debut, DATE_DEBUT)
         driver.execute_script("arguments[0].value = arguments[1];", champ_fin, DATE_FIN)
         driver.execute_script("arguments[0].click();", bouton_recherche)
         
+        # --- 2. VISITE DE CHAQUE COMPÉTITION ---
+        time.sleep(3) # On attend que le calendrier charge
         
-       # --- 2. VISITE DE CHAQUE COMPÉTITION ---
-    time.sleep(3) # On attend que le calendrier charge
-    
-    # A. Récupérer tous les liens des compétitions
-    elements_liens = driver.find_elements(By.CSS_SELECTOR, "a[href^='/competition/']")
-    urls_competitions = []
-    for element in elements_liens:
-        url = element.get_attribute("href")
-        if url and url not in urls_competitions:
-            urls_competitions.append(url)
-            
-    print(f"Nombre de compétitions à fouiller : {len(urls_competitions)}")
-    
-    liste_escrimeurs = []
-    
-    # B. Visiter chaque page une par une
-    for url in urls_competitions:
-        driver.get(url) # Le bot rentre dans la compétition
-        time.sleep(2)   # Laisse charger le tableau des tireurs
-        
-        # Essayer de lire le titre de la compétition
-        try:
-            titre = driver.find_element(By.CSS_SELECTOR, "h1").text
-        except:
-            titre = "Compétition"
-            
-        # Fouiller le tableau des engagés
-        lignes = driver.find_elements(By.CSS_SELECTOR, ".section__table-row")
-        for ligne in lignes:
-            texte_ligne = ligne.get_attribute("textContent")
-            
-            if CLUB_CIBLE.upper() in texte_ligne.upper():
-                texte_propre = " | ".join([info.strip() for info in texte_ligne.split('\n') if info.strip()])
-                # On ajoute le tireur avec le nom de sa compétition
-                liste_escrimeurs.append(f"🤺 {titre}\n   {texte_propre}\n")
+        # A. Récupérer tous les liens des compétitions
+        elements_liens = driver.find_elements(By.CSS_SELECTOR, "a[href^='/competition/']")
+        urls_competitions = []
+        for element in elements_liens:
+            url = element.get_attribute("href")
+            if url and url not in urls_competitions:
+                urls_competitions.append(url)
                 
-    if not liste_escrimeurs:
-        return f"Aucun escrimeur trouvé pour {CLUB_CIBLE} du {DATE_DEBUT} au {DATE_FIN}."
+        print(f"Nombre de compétitions à fouiller : {len(urls_competitions)}")
         
-    # C. Formatage du mail
-    texte_mail = f"📅 Engagements de la semaine du {DATE_DEBUT} au {DATE_FIN}\n"
-    texte_mail += f"🏢 Club : {CLUB_CIBLE}\n"
-    texte_mail += "-" * 40 + "\n\n"
-    
-    texte_mail += "\n".join(liste_escrimeurs)
-    return texte_mail
+        liste_escrimeurs = []
+        
+        # B. Visiter chaque page une par une
+        for url in urls_competitions:
+            driver.get(url) # Le bot rentre dans la compétition
+            time.sleep(2)   # Laisse charger le tableau des tireurs
+            
+            # Essayer de lire le titre de la compétition
+            try:
+                titre = driver.find_element(By.CSS_SELECTOR, "h1").text
+            except:
+                titre = "Compétition"
+                
+            # Fouiller le tableau des engagés
+            lignes = driver.find_elements(By.CSS_SELECTOR, ".section__table-row")
+            for ligne in lignes:
+                texte_ligne = ligne.get_attribute("textContent")
+                
+                if CLUB_CIBLE.upper() in texte_ligne.upper():
+                    texte_propre = " | ".join([info.strip() for info in texte_ligne.split('\n') if info.strip()])
+                    # On ajoute le tireur avec le nom de sa compétition
+                    liste_escrimeurs.append(f"🤺 {titre}\n   {texte_propre}\n")
+                    
+        if not liste_escrimeurs:
+            return f"Aucun escrimeur trouvé pour {CLUB_CIBLE} du {DATE_DEBUT} au {DATE_FIN}."
+            
+        # C. Formatage du mail
+        texte_mail = f"📅 Engagements de la semaine du {DATE_DEBUT} au {DATE_FIN}\n"
+        texte_mail += f"🏢 Club cherché : {CLUB_CIBLE}\n"
+        texte_mail += "-" * 40 + "\n\n"
+        
+        texte_mail += "\n".join(liste_escrimeurs)
+        return texte_mail
         
     except Exception as e:
         return f"Erreur lors du scraping de la page : {e}"
