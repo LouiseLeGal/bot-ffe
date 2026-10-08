@@ -49,14 +49,9 @@ def recuperer_engages():
         )
         champ_fin = driver.find_element(By.NAME, "final-date")
         
-        champ_debut.clear()
-        champ_debut.send_keys(DATE_DEBUT)
-        
-        champ_fin.clear()
-        champ_fin.send_keys(DATE_FIN)
-        
-        bouton_recherche = driver.find_element(By.CSS_SELECTOR, ".form__btn-submit")
-        bouton_recherche.click()
+        driver.execute_script("arguments[0].value = arguments[1];", champ_debut, DATE_DEBUT)
+        driver.execute_script("arguments[0].value = arguments[1];", champ_fin, DATE_FIN)
+        driver.execute_script("arguments[0].click();", bouton_recherche)
         
         
         # --- 2. EXTRACTION DU TITRE ET DU TABLEAU ---
