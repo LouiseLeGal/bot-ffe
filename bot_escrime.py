@@ -56,28 +56,36 @@ def recuperer_engages():
         driver.execute_script("arguments[0].click();", bouton_recherche)
         
         
-        # --- 2. EXTRACTION DU TITRE ET DU TABLEAU ---
-        # A. Récupération du titre de la compétition
+       # --- 2. EXTRACTION DU TITRE ET DU TABLEAU ---
+        # On force le bot à attendre 3 secondes le temps que la page charge les résultats
+        time.sleep(3) 
+        
         titre_element = WebDriverWait(driver, 10).until(
             EC.presence_of_element_located((By.CSS_SELECTOR, "a[href^='/competition/']"))
         )
         nom_competition = titre_element.text
 
-        # B. Récupération des escrimeurs
         WebDriverWait(driver, 10).until(
             EC.presence_of_element_located((By.CSS_SELECTOR, ".section__table"))
         )
-        lignes = driver.find_elements(By.CSS_SELECTOR, ".section__table-row")        
+        
+        lignes = driver.find_elements(By.CSS_SELECTOR, ".section__table-row")
+        
         liste_escrimeurs = []
         for ligne in lignes:
-            texte_ligne = ligne.text
+            # innerText est beaucoup plus puissant et lit à travers les balises <li>
+            texte_ligne = ligne.get_attribute("innerText")
+            
             if CLUB_CIBLE.upper() in texte_ligne.upper():
-                liste_escrimeurs.append(texte_ligne)
+                # Petit bonus : on remplace les sauts de ligne des <li> par des " | " 
+                # pour que l'email soit beaucoup plus lisible !
+                texte_propre = " | ".join([info.strip() for info in texte_ligne.split('\n') if info.strip()])
+                liste_escrimeurs.append(texte_propre)
             
         if not liste_escrimeurs:
             return f"Aucun escrimeur trouvé pour {CLUB_CIBLE} du {DATE_DEBUT} au {DATE_FIN}."
             
-        # C. Formatage du mail avec le titre
+        # C. Formatage du mail
         texte_mail = f"🏆 Compétition : {nom_competition}\n"
         texte_mail += f"📅 Semaine du {DATE_DEBUT} au {DATE_FIN}\n"
         texte_mail += f"🏢 Club : {CLUB_CIBLE}\n"
@@ -85,7 +93,7 @@ def recuperer_engages():
         
         texte_mail += "\n".join(liste_escrimeurs)
         return texte_mail
-
+        
     except Exception as e:
         return f"Erreur lors du scraping de la page : {e}"
 
