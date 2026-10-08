@@ -39,31 +39,21 @@ def recuperer_engages():
     driver = webdriver.Firefox(options=options)
     
     try:
-        driver.get(URL_FFE)
-        
-        # --- 1. REMPLISSAGE DES DATES (MÉTHODE BULLDOZER) ---
-        champ_debut = WebDriverWait(driver, 10).until(
-            EC.presence_of_element_located((By.NAME, "date"))
-        )
-        champ_fin = driver.find_element(By.NAME, "final-date")
-        bouton_recherche = driver.find_element(By.CSS_SELECTOR, ".form__btn-submit")
-        
-        # Destruction des bandeaux
-        driver.execute_script("""
-            var bloqueurs = document.querySelectorAll('header, #tarteaucitronRoot, .cookie-banner, .navbar');
-            bloqueurs.forEach(b => b.remove());
-        """)
-        
-        driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", champ_debut)
-        time.sleep(1)
-        
-        champ_debut.clear()
-        champ_debut.send_keys(DATE_DEBUT + '\t')
-        champ_fin.clear()
-        champ_fin.send_keys(DATE_FIN + '\t')
-        
-        time.sleep(1)
-        bouton_recherche.click()
+    # --- 1. ACCÈS DIRECT PAR L'URL (CONTOURNEMENT DU FORMULAIRE) ---
+    # On remplace les "/" des dates par des "%2F" car c'est le code utilisé dans les adresses web
+    date_debut_url = DATE_DEBUT.replace("/", "%2F")
+    date_fin_url = DATE_FIN.replace("/", "%2F")
+    
+    # On fabrique l'adresse magique qui contient déjà les filtres !
+    url_recherche = f"{URL_FFE}?date={date_debut_url}&final-date={date_fin_url}"
+    print(f"Ouverture de l'URL directe : {url_recherche}", flush=True)
+    
+    # Le bot téléporte directement sur la page des résultats !
+    driver.get(url_recherche)
+    
+    # --- 2. RÉCUPÉRATION DES COMPÉTITIONS ---
+    print("Attente du chargement du calendrier (5s)...", flush=True)
+    time.sleep(5)
         
         # --- 2. RÉCUPÉRATION DES COMPÉTITIONS ---
         print("Attente du chargement du calendrier (5s)...", flush=True)
