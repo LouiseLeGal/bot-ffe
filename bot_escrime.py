@@ -48,6 +48,8 @@ def recuperer_engages():
             EC.presence_of_element_located((By.NAME, "date"))
         )
         champ_fin = driver.find_element(By.NAME, "final-date")
+
+        bouton_recherche = driver.find_element(By.CSS_SELECTOR, ".form__btn-submit")
         
         driver.execute_script("arguments[0].value = arguments[1];", champ_debut, DATE_DEBUT)
         driver.execute_script("arguments[0].value = arguments[1];", champ_fin, DATE_FIN)
