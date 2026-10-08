@@ -56,44 +56,52 @@ def recuperer_engages():
         driver.execute_script("arguments[0].click();", bouton_recherche)
         
         
-       # --- 2. EXTRACTION DU TITRE ET DU TABLEAU ---
-        # On force le bot à attendre 3 secondes le temps que la page charge les résultats
-        time.sleep(3) 
+       # --- 2. VISITE DE CHAQUE COMPÉTITION ---
+    time.sleep(3) # On attend que le calendrier charge
+    
+    # A. Récupérer tous les liens des compétitions
+    elements_liens = driver.find_elements(By.CSS_SELECTOR, "a[href^='/competition/']")
+    urls_competitions = []
+    for element in elements_liens:
+        url = element.get_attribute("href")
+        if url and url not in urls_competitions:
+            urls_competitions.append(url)
+            
+    print(f"Nombre de compétitions à fouiller : {len(urls_competitions)}")
+    
+    liste_escrimeurs = []
+    
+    # B. Visiter chaque page une par une
+    for url in urls_competitions:
+        driver.get(url) # Le bot rentre dans la compétition
+        time.sleep(2)   # Laisse charger le tableau des tireurs
         
-        titre_element = WebDriverWait(driver, 10).until(
-            EC.presence_of_element_located((By.CSS_SELECTOR, "a[href^='/competition/']"))
-        )
-        nom_competition = titre_element.text
-
-        WebDriverWait(driver, 10).until(
-            EC.presence_of_element_located((By.CSS_SELECTOR, ".section__table"))
-        )
-        
+        # Essayer de lire le titre de la compétition
+        try:
+            titre = driver.find_element(By.CSS_SELECTOR, "h1").text
+        except:
+            titre = "Compétition"
+            
+        # Fouiller le tableau des engagés
         lignes = driver.find_elements(By.CSS_SELECTOR, ".section__table-row")
-        print(f"Nombre de lignes trouvées sur la page : {len(lignes)}")
-        
-        liste_escrimeurs = []
         for ligne in lignes:
             texte_ligne = ligne.get_attribute("textContent")
             
-            # On affiche les 100 premiers caractères de chaque ligne dans la console
-            print(f"Ligne lue : {texte_ligne[:100]}") 
-            
             if CLUB_CIBLE.upper() in texte_ligne.upper():
                 texte_propre = " | ".join([info.strip() for info in texte_ligne.split('\n') if info.strip()])
-                liste_escrimeurs.append(texte_propre)
-            
-        if not liste_escrimeurs:
-            return f"Aucun escrimeur trouvé pour {CLUB_CIBLE} du {DATE_DEBUT} au {DATE_FIN}."
-            
-        # C. Formatage du mail
-        texte_mail = f"🏆 Compétition : {nom_competition}\n"
-        texte_mail += f"📅 Semaine du {DATE_DEBUT} au {DATE_FIN}\n"
-        texte_mail += f"🏢 Club : {CLUB_CIBLE}\n"
-        texte_mail += "-" * 40 + "\n\n"
+                # On ajoute le tireur avec le nom de sa compétition
+                liste_escrimeurs.append(f"🤺 {titre}\n   {texte_propre}\n")
+                
+    if not liste_escrimeurs:
+        return f"Aucun escrimeur trouvé pour {CLUB_CIBLE} du {DATE_DEBUT} au {DATE_FIN}."
         
-        texte_mail += "\n".join(liste_escrimeurs)
-        return texte_mail
+    # C. Formatage du mail
+    texte_mail = f"📅 Engagements de la semaine du {DATE_DEBUT} au {DATE_FIN}\n"
+    texte_mail += f"🏢 Club : {CLUB_CIBLE}\n"
+    texte_mail += "-" * 40 + "\n\n"
+    
+    texte_mail += "\n".join(liste_escrimeurs)
+    return texte_mail
         
     except Exception as e:
         return f"Erreur lors du scraping de la page : {e}"
