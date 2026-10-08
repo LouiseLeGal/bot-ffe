@@ -27,11 +27,11 @@ CLUB_CIBLE = "HAINNEVILLE"
 
 # Identifiants Email
 EMAIL_EXPEDITEUR = "louisecourtoislegal@gmail.com"
-MOT_DE_PASSE_APP = os.environ.get("MOT_DE_PASSE_APP") # ⚠️ Ne pas écrire le vrai mot de passe ici
+MOT_DE_PASSE_APP = os.environ.get("MOT_DE_PASSE_APP") 
 EMAIL_DESTINATAIRE = "louisecourtoislegal@gmail.com"
 
 def recuperer_engages():
-    print(f"Recherche programmée du {DATE_DEBUT} au {DATE_FIN}")
+    print(f"Recherche programmée du {DATE_DEBUT} au {DATE_FIN}", flush=True)
     
     options = webdriver.FirefoxOptions()
     options.add_argument('--headless')
@@ -48,14 +48,15 @@ def recuperer_engages():
         champ_fin = driver.find_element(By.NAME, "final-date")
         bouton_recherche = driver.find_element(By.CSS_SELECTOR, ".form__btn-submit")
         
-        driver.execute_script("arguments[0].value = arguments[1];", champ_debut, DATE_DEBUT)
-        driver.execute_script("arguments[0].value = arguments[1];", champ_fin, DATE_FIN)
+        # On force la valeur ET on envoie un "Event" pour que le site comprenne la modification
+        driver.execute_script("arguments[0].value = arguments[1]; arguments[0].dispatchEvent(new Event('change', { bubbles: true }));", champ_debut, DATE_DEBUT)
+        driver.execute_script("arguments[0].value = arguments[1]; arguments[0].dispatchEvent(new Event('change', { bubbles: true }));", champ_fin, DATE_FIN)
         driver.execute_script("arguments[0].click();", bouton_recherche)
         
         # --- 2. VISITE DE CHAQUE COMPÉTITION ---
-        time.sleep(3) # On attend que le calendrier charge
+        print("Attente du chargement du calendrier (5s)...", flush=True)
+        time.sleep(5) 
         
-        # A. Récupérer tous les liens des compétitions
         elements_liens = driver.find_elements(By.CSS_SELECTOR, "a[href^='/competition/']")
         urls_competitions = []
         for element in elements_liens:
@@ -63,29 +64,27 @@ def recuperer_engages():
             if url and url not in urls_competitions:
                 urls_competitions.append(url)
                 
-        print(f"Nombre de compétitions à fouiller : {len(urls_competitions)}")
+        print(f"Nombre de compétitions à fouiller ce week-end : {len(urls_competitions)}", flush=True)
         
         liste_escrimeurs = []
         
         # B. Visiter chaque page une par une
-        for url in urls_competitions:
-            driver.get(url) # Le bot rentre dans la compétition
-            time.sleep(2)   # Laisse charger le tableau des tireurs
+        for index, url in enumerate(urls_competitions):
+            print(f"[{index + 1}/{len(urls_competitions)}] Fouille de la compétition...", flush=True)
+            driver.get(url) 
+            time.sleep(2)   
             
-            # Essayer de lire le titre de la compétition
             try:
                 titre = driver.find_element(By.CSS_SELECTOR, "h1").text
             except:
                 titre = "Compétition"
                 
-            # Fouiller le tableau des engagés
             lignes = driver.find_elements(By.CSS_SELECTOR, ".section__table-row")
             for ligne in lignes:
                 texte_ligne = ligne.get_attribute("textContent")
                 
                 if CLUB_CIBLE.upper() in texte_ligne.upper():
                     texte_propre = " | ".join([info.strip() for info in texte_ligne.split('\n') if info.strip()])
-                    # On ajoute le tireur avec le nom de sa compétition
                     liste_escrimeurs.append(f"🤺 {titre}\n   {texte_propre}\n")
                     
         if not liste_escrimeurs:
@@ -119,12 +118,12 @@ def envoyer_email(contenu):
         serveur.login(EMAIL_EXPEDITEUR, MOT_DE_PASSE_APP)
         serveur.send_message(msg)
         serveur.quit()
-        print("Email envoyé avec succès !")
+        print("Email envoyé avec succès !", flush=True)
     except Exception as e:
-        print(f"Erreur lors de l'envoi de l'email : {e}")
+        print(f"Erreur lors de l'envoi de l'email : {e}", flush=True)
 
 if __name__ == "__main__":
-    print("Démarrage du scraping...")
+    print("Démarrage du scraping...", flush=True)
     donnees = recuperer_engages()
-    print("Envoi de l'email...")
+    print("Envoi de l'email...", flush=True)
     envoyer_email(donnees)
