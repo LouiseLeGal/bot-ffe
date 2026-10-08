@@ -74,7 +74,7 @@ def recuperer_engages():
         
         liste_escrimeurs = []
         for ligne in lignes:
-            texte_ligne = ligne.get_attribute("innerText")
+            texte_ligne = ligne.get_attribute("textContent")
             
             # On affiche les 100 premiers caractères de chaque ligne dans la console
             print(f"Ligne lue : {texte_ligne[:100]}") 
