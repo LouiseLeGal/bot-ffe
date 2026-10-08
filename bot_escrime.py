@@ -41,19 +41,19 @@ def recuperer_engages():
     try:
     # --- 1. ACCÈS DIRECT PAR L'URL (CONTOURNEMENT DU FORMULAIRE) ---
     # On remplace les "/" des dates par des "%2F" car c'est le code utilisé dans les adresses web
-    date_debut_url = DATE_DEBUT.replace("/", "%2F")
-    date_fin_url = DATE_FIN.replace("/", "%2F")
+        date_debut_url = DATE_DEBUT.replace("/", "%2F")
+        date_fin_url = DATE_FIN.replace("/", "%2F")
     
     # On fabrique l'adresse magique qui contient déjà les filtres !
-    url_recherche = f"{URL_FFE}?date={date_debut_url}&final-date={date_fin_url}"
-    print(f"Ouverture de l'URL directe : {url_recherche}", flush=True)
+        url_recherche = f"{URL_FFE}?date={date_debut_url}&final-date={date_fin_url}"
+        print(f"Ouverture de l'URL directe : {url_recherche}", flush=True)
     
     # Le bot téléporte directement sur la page des résultats !
-    driver.get(url_recherche)
+        driver.get(url_recherche)
     
     # --- 2. RÉCUPÉRATION DES COMPÉTITIONS ---
-    print("Attente du chargement du calendrier (5s)...", flush=True)
-    time.sleep(5)
+        print("Attente du chargement du calendrier (5s)...", flush=True)
+        time.sleep(5)
         
         # --- 2. RÉCUPÉRATION DES COMPÉTITIONS ---
         print("Attente du chargement du calendrier (5s)...", flush=True)
