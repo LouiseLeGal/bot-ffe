@@ -36,6 +36,7 @@ def recuperer_engages():
     
     options = webdriver.FirefoxOptions()
     options.add_argument('--headless')
+    options.add_argument('--window-size=1920,1080')
     driver = webdriver.Firefox(options=options)
     
     try:
