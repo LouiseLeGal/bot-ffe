@@ -41,19 +41,31 @@ def recuperer_engages():
     try:
         driver.get(URL_FFE)
         
-        # --- 1. REMPLISSAGE DES DATES ---
+        # --- 1. REMPLISSAGE DES DATES (MÉTHODE BULLDOZER) ---
         champ_debut = WebDriverWait(driver, 10).until(
             EC.presence_of_element_located((By.NAME, "date"))
         )
         champ_fin = driver.find_element(By.NAME, "final-date")
         bouton_recherche = driver.find_element(By.CSS_SELECTOR, ".form__btn-submit")
         
-        # On force la valeur ET on envoie un "Event" pour que le site comprenne la modification
-        driver.execute_script("arguments[0].value = arguments[1]; arguments[0].dispatchEvent(new Event('change', { bubbles: true }));", champ_debut, DATE_DEBUT)
-        driver.execute_script("arguments[0].value = arguments[1]; arguments[0].dispatchEvent(new Event('change', { bubbles: true }));", champ_fin, DATE_FIN)
-        driver.execute_script("arguments[0].click();", bouton_recherche)
+        # Destruction des bandeaux
+        driver.execute_script("""
+            var bloqueurs = document.querySelectorAll('header, #tarteaucitronRoot, .cookie-banner, .navbar');
+            bloqueurs.forEach(b => b.remove());
+        """)
         
-        # --- 2. VISITE DE CHAQUE COMPÉTITION ---
+        driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", champ_debut)
+        time.sleep(1)
+        
+        champ_debut.clear()
+        champ_debut.send_keys(DATE_DEBUT + '\t')
+        champ_fin.clear()
+        champ_fin.send_keys(DATE_FIN + '\t')
+        
+        time.sleep(1)
+        bouton_recherche.click()
+        
+        # --- 2. RÉCUPÉRATION DES COMPÉTITIONS ---
         print("Attente du chargement du calendrier (5s)...", flush=True)
         time.sleep(5) 
         
@@ -64,33 +76,56 @@ def recuperer_engages():
             if url and url not in urls_competitions:
                 urls_competitions.append(url)
                 
-        print(f"Nombre de compétitions à fouiller ce week-end : {len(urls_competitions)}", flush=True)
+        print(f"Nombre de compétitions ce week-end : {len(urls_competitions)}", flush=True)
         
         liste_escrimeurs = []
         
-        # B. Visiter chaque page une par une
+        # --- 3. VISITE DE CHAQUE COMPÉTITION ET DE SES CATÉGORIES ---
         for index, url in enumerate(urls_competitions):
-            print(f"[{index + 1}/{len(urls_competitions)}] Fouille de la compétition...", flush=True)
+            print(f"[{index + 1}/{len(urls_competitions)}] Visite de la compétition...", flush=True)
             driver.get(url) 
             time.sleep(2)   
             
             try:
-                titre = driver.find_element(By.CSS_SELECTOR, "h1").text
+                titre_comp = driver.find_element(By.CSS_SELECTOR, "h1").text
             except:
-                titre = "Compétition"
+                titre_comp = "Compétition"
                 
-            lignes = driver.find_elements(By.CSS_SELECTOR, ".section__table-row")
-            for ligne in lignes:
-                texte_ligne = ligne.get_attribute("textContent")
+            # C'est ici la magie : on cherche les boutons des catégories !
+            elements_categories = driver.find_elements(By.CSS_SELECTOR, "a.tile__btn[href*='/engages/']")
+            urls_categories = []
+            for btn in elements_categories:
+                url_cat = btn.get_attribute("href")
+                if url_cat and url_cat not in urls_categories:
+                    urls_categories.append(url_cat)
+                    
+            print(f"   -> {len(urls_categories)} catégories/armes trouvées.", flush=True)
+            
+            # On visite chaque catégorie pour enfin lire le tableau
+            for url_cat in urls_categories:
+                driver.get(url_cat)
+                time.sleep(2)
                 
-                if CLUB_CIBLE.upper() in texte_ligne.upper():
-                    texte_propre = " | ".join([info.strip() for info in texte_ligne.split('\n') if info.strip()])
-                    liste_escrimeurs.append(f"🤺 {titre}\n   {texte_propre}\n")
+                try:
+                    # On essaie de récupérer le nom de la catégorie (ex: Epée Senior Dame)
+                    nom_categorie = driver.find_element(By.CSS_SELECTOR, "h2").text
+                except:
+                    nom_categorie = ""
+                    
+                lignes = driver.find_elements(By.CSS_SELECTOR, ".section__table-row")
+                for ligne in lignes:
+                    texte_ligne = ligne.get_attribute("textContent")
+                    
+                    if CLUB_CIBLE.upper() in texte_ligne.upper():
+                        texte_propre = " | ".join([info.strip() for info in texte_ligne.split('\n') if info.strip()])
+                        # On regroupe le nom de la compète ET de la catégorie pour le mail
+                        titre_complet = f"🤺 {titre_comp} - {nom_categorie}".strip(" -")
+                        liste_escrimeurs.append(f"{titre_complet}\n   {texte_propre}\n")
                     
         if not liste_escrimeurs:
             return f"Aucun escrimeur trouvé pour {CLUB_CIBLE} du {DATE_DEBUT} au {DATE_FIN}."
             
-        # C. Formatage du mail
+        # --- 4. FORMATAGE DU MAIL ---
         texte_mail = f"📅 Engagements de la semaine du {DATE_DEBUT} au {DATE_FIN}\n"
         texte_mail += f"🏢 Club cherché : {CLUB_CIBLE}\n"
         texte_mail += "-" * 40 + "\n\n"
